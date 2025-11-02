@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Management System</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <style>
+        /* Customer-specific overrides */
+        .customer-hero {
+            background: linear-gradient(135deg, var(--pms-accent), var(--pms-accent-hover));
+            color: white;
+            border-radius: 20px;
+            padding: 3rem 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        .customer-card {
+            transition: all 0.3s ease;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+        
+        .customer-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 40px var(--pms-shadow);
+        }
+        
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .product-item {
+            background: var(--pms-card-bg);
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid var(--pms-border);
+            transition: all 0.3s ease;
+        }
+        
+        .product-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 32px var(--pms-shadow);
+            border-color: var(--pms-accent);
+        }
+        
+        .navbar {
+            background: var(--pms-sidebar-bg);
+            backdrop-filter: blur(20px);
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('index') }}">
+                <i class="fas fa-box"></i> Product Management System
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('index') }}">
+                            <i class="fas fa-home"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('add_product') }}">
+                            <i class="fas fa-plus"></i> Add Product
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('admin_dashboard') }}">
+                            <i class="fas fa-user-shield"></i> Admin Panel
+                        </a>
+                    </li>
+                </ul>"
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-4">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Enhanced Theme Toggle -->
+        <button class="theme-toggle" onclick="pmsToggleTheme()" title="Toggle theme">
+            <i class="fas fa-sun sun-icon"></i>
+            <i class="fas fa-moon moon-icon"></i>
+        </button>
+        
+        <!-- Dashboard Header -->
+        <div class="customer-hero text-center">
+            <i class="fas fa-store fa-4x mb-3 opacity-75"></i>
+            <h1 class="display-4 fw-bold mb-3">Product Catalog</h1>
+            <p class="lead mb-0">Browse our complete inventory and product information</p>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-boxes fa-3x text-primary mb-3"></i>
+                        <h4>{{ products|length }}</h4>
+                        <p class="text-muted">Total Products</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-dollar-sign fa-3x text-success mb-3"></i>
+                        {% set total_value = 0 %}
+                        {% for product in products %}
+                            {% set total_value = total_value + (product.price * product.quantity) %}
+                        {% endfor %}
+                        <h4>${{ "%.2f"|format(total_value) }}</h4>
+                        <p class="text-muted">Total Inventory Value</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <i class="fas fa-warehouse fa-3x text-info mb-3"></i>
+                        {% set total_stock = 0 %}
+                        {% for product in products %}
+                            {% set total_stock = total_stock + product.quantity %}
+                        {% endfor %}
+                        <h4>{{ total_stock }}</h4>
+                        <p class="text-muted">Total Stock</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modern Products Table -->
+        <div class="modern-table-container fade-in">
+            <div class="d-flex justify-content-between align-items-center p-4" style="background: var(--pms-bg-tertiary); border-bottom: 1px solid var(--pms-border);">
+                <h5 class="mb-0 d-flex align-items-center fw-bold">
+                    <i class="fas fa-database me-3" style="color: var(--pms-accent);"></i> 
+                    Product Inventory
+                </h5>
+                <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                    <i class="fas fa-plus me-2"></i> Add Product
+                </a>
+            </div>
+            
+            {% if products %}
+                <div class="table-responsive">
+                    <table class="modern-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Product</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Description</th>
+                                <th>Added</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products %}
+                            <tr>
+                                <td>#{{ "%03d"|format(product.id) }}</td>
+                                <td>
+                                    <div class="product-name">{{ product.name }}</div>
+                                </td>
+                                <td>
+                                    <span class="category-badge">{{ product.category }}</span>
+                                </td>
+                                <td>
+                                    <div class="product-price">${{ "%.2f"|format(product.price) }}</div>
+                                </td>
+                                <td>
+                                    <span class="status-badge {% if product.quantity <= 10 %}low-stock{% elif product.quantity <= 50 %}medium-stock{% else %}high-stock{% endif %}">
+                                        {% if product.quantity <= 10 %}
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                        {% elif product.quantity <= 50 %}
+                                            <i class="fas fa-exclamation-circle"></i>
+                                        {% else %}
+                                            <i class="fas fa-check-circle"></i>
+                                        {% endif %}
+                                        {{ product.quantity }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="product-description">
+                                        {% if product.description %}
+                                            {{ product.description }}
+                                        {% else %}
+                                            <em>No description available</em>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="product-date">{{ product.date_added.strftime('%b %d, %Y') if product.date_added else 'N/A' }}</div>
+                                </td>
+                                <td>
+                                    <span class="status-badge" style="background: rgba(6, 182, 212, 0.1); color: var(--pms-info); border: 1px solid rgba(6, 182, 212, 0.2);">
+                                        <i class="fas fa-eye"></i> Read Only
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5" style="padding: 4rem 2rem;">
+                    <div style="background: var(--pms-bg-tertiary); border-radius: 50%; width: 120px; height: 120px; margin: 0 auto 2rem; display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-box-open" style="font-size: 3rem; color: var(--pms-text-muted);"></i>
+                    </div>
+                    <h4 style="color: var(--pms-text-secondary); font-weight: 600; margin-bottom: 1rem;">No Products Found</h4>
+                    <p style="color: var(--pms-text-muted); margin-bottom: 2rem;">Start building your inventory by adding your first product.</p>
+                    <a href="{{ url_for('add_product') }}" class="btn btn-primary" style="padding: 0.75rem 2rem;">
+                        <i class="fas fa-plus me-2"></i> Add Your First Product
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-light text-center py-3 mt-5">
+        <div class="container">
+            <p class="mb-0">&copy; 2025 Product Management System. Built with Flask & Bootstrap.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Catalog - PMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</head>
+<body>
+    <!-- Theme Toggle -->
+    <div class="theme-toggle" onclick="pmsToggleTheme()" title="Toggle theme">
+        <i class="fas fa-sun sun-icon"></i>
+        <i class="fas fa-moon moon-icon"></i>
+    </div>
+
+    <!-- Cart Button (Floating) -->
+    <button onclick="toggleCart()" style="
+        position: fixed;
+        top: 5rem;
+        right: 2rem;
+        width: 60px;
+        height: 60px;
+        background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-dark)));
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.5rem;
+        box-shadow: 0 8px 24px hsl(var(--primary) / 0.4);
+        z-index: 999;
+        transition: all 0.3s ease;
+        border: none;
+        cursor: pointer;
+    " onmouseover="this.style.transform='scale(1.1) translateY(-2px)'; this.style.boxShadow='0 12px 32px hsl(var(--primary) / 0.5)'"
+       onmouseout="this.style.transform='scale(1) translateY(0)'; this.style.boxShadow='0 8px 24px hsl(var(--primary) / 0.4)'">
+        <i class="fas fa-shopping-cart"></i>
+        {% if session.cart and session.cart|length > 0 %}
+        <span id="cartCount" style="
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: hsl(var(--destructive));
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            border: 2px solid white;
+        ">{{ session.cart|length }}</span>
+        {% endif %}
+    </button>
+
+    <!-- Side Cart Panel -->
+    <div id="sideCart" style="
+        position: fixed;
+        top: 0;
+        right: -450px;
+        width: 450px;
+        height: 100vh;
+        background: hsl(var(--card));
+        backdrop-filter: blur(20px);
+        box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
+        z-index: 1000;
+        transition: right 0.3s ease;
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid hsl(var(--border));
+    ">
+        <!-- Cart Header -->
+        <div style="padding: 1.5rem; border-bottom: 1px solid hsl(var(--border)); display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="font-size: 1.5rem; font-weight: 700; color: hsl(var(--foreground)); margin: 0; display: flex; align-items: center; gap: 0.75rem;">
+                <i class="fas fa-shopping-cart" style="color: hsl(var(--primary));"></i>
+                Your Cart
+            </h2>
+            <button onclick="toggleCart()" style="width: 36px; height: 36px; border-radius: 8px; border: none; background: hsl(var(--muted) / 0.3); color: hsl(var(--foreground)); cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='hsl(var(--muted) / 0.5)'" onmouseout="this.style.background='hsl(var(--muted) / 0.3)'">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <!-- Cart Items -->
+        <div id="cartItems" style="flex: 1; overflow-y: auto; padding: 1.5rem;">
+            <!-- Cart items will be loaded here -->
+        </div>
+
+        <!-- Cart Footer -->
+        <div style="padding: 1.5rem; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.1);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <span style="font-weight: 700; font-size: 1.125rem; color: hsl(var(--foreground));">Total:</span>
+                <span id="cartTotal" style="font-weight: 800; font-size: 1.75rem; color: hsl(var(--success)); font-family: 'JetBrains Mono', monospace;">$0.00</span>
+            </div>
+            <a href="{{ url_for('checkout') }}" class="btn btn-primary" style="width: 100%; padding: 1rem; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+                <i class="fas fa-credit-card"></i>
+                <span style="margin-left: 0.5rem;">Proceed to Checkout</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Cart Overlay -->
+    <div id="cartOverlay" onclick="toggleCart()" style="
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(4px);
+        z-index: 999;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.3s ease;
+    "></div>
+
+    <!-- Main Content -->
+    <div class="main-content" style="margin-left: 0;">
+        <div class="container" style="max-width: 1400px; margin: 0 auto;">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="fade-in" style="margin-bottom: 1.5rem;">
+                        {% for category, message in messages %}
+                            <div class="glass-card" style="padding: 1rem 1.5rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem; {% if category == 'success' %}border-left: 3px solid hsl(var(--success));{% else %}border-left: 3px solid hsl(var(--destructive));{% endif %}">
+                                <i class="fas {% if category == 'success' %}fa-check-circle{% else %}fa-exclamation-circle{% endif %}" style="color: {% if category == 'success' %}hsl(var(--success)){% else %}hsl(var(--destructive)){% endif %}; font-size: 1.25rem;"></i>
+                                <span style="font-weight: 500;">{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <!-- Hero Section -->
+            <div class="hero-section fade-in">
+                <div class="hero-icon">
+                    <i class="fas fa-store-alt"></i>
+                </div>
+                <h1 class="hero-title">Product Catalog</h1>
+                <p class="hero-subtitle">Explore our complete inventory of premium products</p>
+                <div style="margin-top: 2rem; position: relative; z-index: 10;">
+                    <a href="{{ url_for('add_product') }}" class="btn btn-primary" style="cursor: pointer;">
+                        <i class="fas fa-plus"></i>
+                        Add New Product
+                    </a>
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline" style="margin-left: 0.75rem; cursor: pointer;">
+                        <i class="fas fa-shield-alt"></i>
+                        Admin Panel
+                    </a>
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stat-grid fade-in" style="animation-delay: 0.1s;">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-boxes"></i>
+                    </div>
+                    <div class="stat-value">{{ products|length }}</div>
+                    <div class="stat-label">Total Products</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-dollar-sign"></i>
+                    </div>
+                    {% set total_value = 0 %}
+                    {% for product in products %}
+                        {% set total_value = total_value + (product.price * product.quantity) %}
+                    {% endfor %}
+                    <div class="stat-value">${{ "{:,.2f}".format(total_value) }}</div>
+                    <div class="stat-label">Total Inventory Value</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-warehouse"></i>
+                    </div>
+                    {% set total_stock = 0 %}
+                    {% for product in products %}
+                        {% set total_stock = total_stock + product.quantity %}
+                    {% endfor %}
+                    <div class="stat-value">{{ "{:,}".format(total_stock) }}</div>
+                    <div class="stat-label">Units in Stock</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-layer-group"></i>
+                    </div>
+                    {% set categories = [] %}
+                    {% for product in products %}
+                        {% if product.category not in categories %}
+                            {% set _ = categories.append(product.category) %}
+                        {% endif %}
+                    {% endfor %}
+                    <div class="stat-value">{{ categories|length }}</div>
+                    <div class="stat-label">Product Categories</div>
+                </div>
+            </div>
+
+            <!-- Products Table -->
+            <div class="modern-table-wrapper fade-in" style="animation-delay: 0.2s;">
+                <div class="table-header">
+                    <div class="table-title">
+                        <i class="fas fa-database"></i>
+                        <span>Product Inventory</span>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="position: relative;">
+                            <input type="text" id="searchInput" placeholder="Search products..." style="
+                                padding: 0.625rem 1rem 0.625rem 2.75rem;
+                                border: 1px solid hsl(var(--border));
+                                border-radius: 12px;
+                                background: hsl(var(--background));
+                                color: hsl(var(--foreground));
+                                font-size: 0.9375rem;
+                                width: 260px;
+                                transition: all 0.3s;
+                            " onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'" onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                            <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: hsl(var(--muted-foreground));"></i>
+                        </div>
+                        <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i>
+                            Add Product
+                        </a>
+                    </div>
+                </div>
+                
+                {% if products %}
+                    <div style="overflow-x: auto;">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Product Name</th>
+                                    <th>Category</th>
+                                    <th>Price</th>
+                                    <th>Stock</th>
+                                    <th>Description</th>
+                                    <th>Date Added</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productsTableBody">
+                                {% for product in products %}
+                                <tr>
+                                    <td>#{{ "%04d"|format(product.id) }}</td>
+                                    <td style="font-weight: 600; color: hsl(var(--foreground));">
+                                        {{ product.name }}
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary">
+                                            <i class="fas fa-tag"></i>
+                                            {{ product.category }}
+                                        </span>
+                                    </td>
+                                    <td style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: hsl(var(--success));">
+                                        ${{ "%.2f"|format(product.price) }}
+                                    </td>
+                                    <td>
+                                        {% if product.quantity <= 10 %}
+                                            <span class="badge badge-danger">
+                                                <i class="fas fa-exclamation-triangle"></i>
+                                                {{ product.quantity }} units
+                                            </span>
+                                        {% elif product.quantity <= 50 %}
+                                            <span class="badge badge-warning">
+                                                <i class="fas fa-exclamation-circle"></i>
+                                                {{ product.quantity }} units
+                                            </span>
+                                        {% else %}
+                                            <span class="badge badge-success">
+                                                <i class="fas fa-check-circle"></i>
+                                                {{ product.quantity }} units
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: hsl(var(--muted-foreground));">
+                                            {% if product.description %}
+                                                {{ product.description }}
+                                            {% else %}
+                                                <em style="opacity: 0.5;">No description</em>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td style="color: hsl(var(--muted-foreground)); font-size: 0.875rem;">
+                                        {{ product.date_added.strftime('%b %d, %Y') if product.date_added else 'N/A' }}
+                                    </td>
+                                    <td>
+                                        {% if product.quantity > 0 %}
+                                            <span class="badge badge-success">
+                                                <i class="fas fa-check-circle"></i>
+                                                In Stock
+                                            </span>
+                                        {% else %}
+                                            <span class="badge badge-danger">
+                                                <i class="fas fa-times-circle"></i>
+                                                Out of Stock
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if product.quantity > 0 %}
+                                            <form method="POST" action="{{ url_for('add_to_cart', product_id=product.id) }}" style="display: inline;">
+                                                <input type="hidden" name="quantity" value="1">
+                                                <button type="submit" class="btn btn-primary" style="padding: 0.625rem; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px;" title="Add to Cart">
+                                                    <i class="fas fa-shopping-cart"></i>
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <button class="btn btn-outline" disabled style="padding: 0.625rem; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; opacity: 0.5;" title="Out of Stock">
+                                                <i class="fas fa-ban"></i>
+                                            </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div style="text-align: center; padding: 5rem 2rem;">
+                        <div style="
+                            width: 120px;
+                            height: 120px;
+                            margin: 0 auto 2rem;
+                            background: hsl(var(--muted) / 0.3);
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                        ">
+                            <i class="fas fa-box-open" style="font-size: 3rem; color: hsl(var(--muted-foreground));"></i>
+                        </div>
+                        <h3 style="font-size: 1.5rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 0.75rem;">
+                            No Products Yet
+                        </h3>
+                        <p style="color: hsl(var(--muted-foreground)); margin-bottom: 2rem; font-size: 1rem;">
+                            Start building your inventory by adding your first product
+                        </p>
+                        <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i>
+                            Add Your First Product
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer style="
+        margin-top: 4rem;
+        padding: 2rem 1rem;
+        text-align: center;
+        border-top: 1px solid hsl(var(--border));
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+    ">
+        <div style="color: hsl(var(--muted-foreground)); font-size: 0.9375rem;">
+            <i class="fas fa-code"></i> Built with Flask & Premium Design System
+        </div>
+        <div style="margin-top: 0.5rem; color: hsl(var(--muted-foreground)); font-size: 0.875rem;">
+            &copy; 2025 Product Management System. All rights reserved.
+        </div>
+    </footer>
+
+    <script>
+        // Simple search functionality
+        document.getElementById('searchInput')?.addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll('#productsTableBody tr');
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        });
+
+        // Side Cart Functionality
+        function toggleCart() {
+            const sideCart = document.getElementById('sideCart');
+            const overlay = document.getElementById('cartOverlay');
+            const isOpen = sideCart.style.right === '0px';
+            
+            if (isOpen) {
+                sideCart.style.right = '-450px';
+                overlay.style.opacity = '0';
+                overlay.style.pointerEvents = 'none';
+            } else {
+                sideCart.style.right = '0px';
+                overlay.style.opacity = '1';
+                overlay.style.pointerEvents = 'auto';
+                loadCartItems();
+            }
+        }
+
+        // Load cart items via AJAX
+        async function loadCartItems() {
+            try {
+                const response = await fetch('/api/cart');
+                const data = await response.json();
+                
+                const cartItems = document.getElementById('cartItems');
+                const cartTotal = document.getElementById('cartTotal');
+                
+                if (data.items.length === 0) {
+                    cartItems.innerHTML = `
+                        <div style="text-align: center; padding: 3rem 1rem; color: hsl(var(--muted-foreground));">
+                            <i class="fas fa-shopping-cart" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.3;"></i>
+                            <p style="font-size: 1.125rem; font-weight: 600; margin-bottom: 0.5rem;">Your cart is empty</p>
+                            <p style="font-size: 0.875rem;">Add some products to get started!</p>
+                        </div>
+                    `;
+                    cartTotal.textContent = '$0.00';
+                } else {
+                    cartItems.innerHTML = data.items.map(item => `
+                        <div style="padding: 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; margin-bottom: 1rem;">
+                            <div style="display: flex; gap: 1rem; margin-bottom: 0.75rem;">
+                                <div style="width: 60px; height: 60px; background: hsl(var(--muted) / 0.3); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                    <i class="fas fa-box" style="font-size: 1.5rem; color: hsl(var(--muted-foreground));"></i>
+                                </div>
+                                <div style="flex: 1; min-width: 0;">
+                                    <h4 style="font-size: 0.9375rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${item.name}</h4>
+                                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                        <span style="font-size: 1.125rem; font-weight: 700; color: hsl(var(--success)); font-family: 'JetBrains Mono', monospace;">$${item.price.toFixed(2)}</span>
+                                        <span style="color: hsl(var(--muted-foreground)); font-size: 0.8125rem;">× ${item.quantity}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 0.75rem; border-top: 1px solid hsl(var(--border));">
+                                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <button onclick="updateQuantity(${item.id}, ${item.quantity - 1})" class="btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" ${item.quantity <= 1 ? 'disabled' : ''}>
+                                        <i class="fas fa-minus"></i>
+                                    </button>
+                                    <span style="font-weight: 600; min-width: 30px; text-align: center;">${item.quantity}</span>
+                                    <button onclick="updateQuantity(${item.id}, ${item.quantity + 1})" class="btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" ${item.quantity >= item.stock ? 'disabled' : ''}>
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                                <button onclick="removeFromCart(${item.id})" class="btn-secondary" style="padding: 0.375rem 0.75rem; font-size: 0.75rem; color: hsl(var(--destructive));" title="Remove">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                    cartTotal.textContent = '$' + data.total.toFixed(2);
+                }
+                
+                // Update cart count badge
+                const cartCount = document.getElementById('cartCount');
+                if (cartCount && data.items.length > 0) {
+                    cartCount.textContent = data.items.length;
+                }
+            } catch (error) {
+                console.error('Error loading cart:', error);
+            }
+        }
+
+        // Update quantity
+        async function updateQuantity(productId, quantity) {
+            const formData = new FormData();
+            formData.append('quantity', quantity);
+            
+            await fetch(`/cart/update/${productId}`, {
+                method: 'POST',
+                body: formData
+            });
+            
+            loadCartItems();
+        }
+
+        // Remove from cart
+        async function removeFromCart(productId) {
+            await fetch(`/cart/remove/${productId}`, {
+                method: 'POST'
+            });
+            
+            loadCartItems();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Record Sale - PMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</head>
+<body>
+    <!-- Mobile Menu Toggle -->
+    <div class="mobile-menu-toggle" onclick="pmsToggleMobileSidebar()">
+        <i class="fas fa-bars"></i>
+    </div>
+
+    <!-- Theme Toggle -->
+    <div class="theme-toggle" onclick="pmsToggleTheme()" title="Toggle theme">
+        <i class="fas fa-sun sun-icon"></i>
+        <i class="fas fa-moon moon-icon"></i>
+    </div>
+
+    <!-- Premium Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <div class="sidebar-logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <span>Admin Panel</span>
+            </div>
+            <button class="sidebar-toggle" onclick="pmsToggleSidebar()" title="Toggle Sidebar">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+        </div>
+        
+        <div class="sidebar-nav">
+            <a href="{{ url_for('admin_dashboard') }}" class="sidebar-link">
+                <i class="fas fa-chart-line"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('admin_products') }}" class="sidebar-link">
+                <i class="fas fa-boxes"></i>
+                <span>Products</span>
+            </a>
+            <a href="{{ url_for('admin_sales') }}" class="sidebar-link">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Sales</span>
+            </a>
+            <a href="{{ url_for('admin_record_sale') }}" class="sidebar-link active">
+                <i class="fas fa-cash-register"></i>
+                <span>Record Sale</span>
+            </a>
+            <a href="{{ url_for('index') }}" class="sidebar-link">
+                <i class="fas fa-home"></i>
+                <span>Customer View</span>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="fade-in" style="margin-bottom: 1.5rem; padding: 1rem 1.25rem; border-radius: 12px; display: flex; align-items: center; gap: 0.75rem; {{ 'background: hsl(var(--success) / 0.1); border: 1px solid hsl(var(--success)); color: hsl(var(--success));' if category == 'success' else 'background: hsl(var(--destructive) / 0.1); border: 1px solid hsl(var(--destructive)); color: hsl(var(--destructive));' }}">
+                        <i class="fas fa-{{ 'check-circle' if category == 'success' else 'exclamation-circle' }}" style="font-size: 1.25rem;"></i>
+                        <span style="flex: 1; font-weight: 500;">{{ message }}</span>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Page Header -->
+        <div class="fade-in" style="margin-bottom: 2rem;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+                <div>
+                    <h1 style="font-size: 2rem; font-weight: 800; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                        <i class="fas fa-cash-register" style="color: hsl(var(--success));"></i>
+                        Record Sale
+                    </h1>
+                    <p style="color: hsl(var(--muted-foreground)); font-size: 1rem;">
+                        Process customer purchases and update inventory
+                    </p>
+                </div>
+                <a href="{{ url_for('admin_sales') }}" class="btn btn-outline">
+                    <i class="fas fa-list"></i>
+                    View All Sales
+                </a>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 380px 1fr; gap: 2rem;">
+            <!-- Sale Form -->
+            <div class="glass-card fade-in" style="animation-delay: 0.1s; height: fit-content;">
+                <div style="padding: 1.5rem; border-bottom: 1px solid hsl(var(--border));">
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: hsl(var(--foreground)); display: flex; align-items: center; gap: 0.75rem; margin: 0;">
+                        <i class="fas fa-receipt" style="color: hsl(var(--primary));"></i>
+                        Sale Details
+                    </h2>
+                </div>
+                <div style="padding: 2rem;">
+                    <form method="POST" id="saleForm">
+                        <div style="display: grid; gap: 1.5rem;">
+                            <!-- Product Selection -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-box"></i> Selected Product
+                                </label>
+                                <select name="product_id" id="product_id" required onchange="updateProductInfo()"
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s; cursor: pointer;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                                    <option value="">Select a product...</option>
+                                    {% for product in products %}
+                                    <option value="{{ product.id }}" 
+                                            data-name="{{ product.name }}"
+                                            data-price="{{ product.price }}"
+                                            data-stock="{{ product.quantity }}"
+                                            data-category="{{ product.category }}">
+                                        {{ product.name }} - ${{ "%.2f"|format(product.price) }} (Stock: {{ product.quantity }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <!-- Quantity -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-sort-numeric-up"></i> Quantity
+                                </label>
+                                <input type="number" name="quantity" id="quantity" min="1" required onchange="calculateTotal()"
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                                <div style="margin-top: 0.5rem; font-size: 0.875rem; color: hsl(var(--muted-foreground));">
+                                    Available: <strong id="availableStock">0</strong> units
+                                </div>
+                            </div>
+
+                            <!-- Customer Name -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-user"></i> Customer Name <span style="font-weight: 400; color: hsl(var(--muted-foreground)); font-size: 0.875rem;">(Optional)</span>
+                                </label>
+                                <input type="text" name="customer_name" id="customer_name" placeholder="Enter customer name"
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                            </div>
+
+                            <!-- Sale Summary -->
+                            <div id="saleSummary" style="display: none; background: hsl(var(--muted) / 0.3); padding: 1.5rem; border-radius: 12px; border: 1px solid hsl(var(--border));">
+                                <h3 style="font-size: 1rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 1rem;">
+                                    Sale Summary
+                                </h3>
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="color: hsl(var(--muted-foreground));">Unit Price:</span>
+                                    <strong style="font-family: 'JetBrains Mono', monospace;">$<span id="unitPrice">0.00</span></strong>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 0.75rem;">
+                                    <span style="color: hsl(var(--muted-foreground));">Quantity:</span>
+                                    <strong><span id="saleQuantity">0</span></strong>
+                                </div>
+                                <div style="border-top: 1px solid hsl(var(--border)); padding-top: 0.75rem; margin-top: 0.75rem;">
+                                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                                        <span style="font-weight: 700; color: hsl(var(--foreground));">Total:</span>
+                                        <strong style="font-size: 1.5rem; color: hsl(var(--success)); font-family: 'JetBrains Mono', monospace;">$<span id="totalPrice">0.00</span></strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Submit Button -->
+                            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem;">
+                                <i class="fas fa-cash-register"></i>
+                                Process Sale
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Product Grid -->
+            <div class="glass-card fade-in" style="animation-delay: 0.2s;">
+                <div style="padding: 1.5rem; border-bottom: 1px solid hsl(var(--border));">
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: hsl(var(--foreground)); display: flex; align-items: center; gap: 0.75rem; margin: 0;">
+                        <i class="fas fa-boxes" style="color: hsl(var(--primary));"></i>
+                        Available Products
+                    </h2>
+                </div>
+                <div style="padding: 2rem;">
+                    {% if products %}
+                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem;">
+                            {% for product in products %}
+                            <div class="product-card" onclick="selectProduct({{ product.id }})" 
+                                style="padding: 1.5rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); cursor: pointer; transition: all 0.3s; position: relative;">
+                                <div style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+                                    <div style="width: 60px; height: 60px; background: hsl(var(--muted) / 0.3); border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <i class="fas fa-box" style="font-size: 1.75rem; color: hsl(var(--muted-foreground));"></i>
+                                    </div>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <h3 style="font-size: 1rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            {{ product.name }}
+                                        </h3>
+                                        <span class="badge badge-secondary" style="font-size: 0.75rem;">{{ product.category }}</span>
+                                    </div>
+                                </div>
+                                {% if product.description %}
+                                <p style="font-size: 0.875rem; color: hsl(var(--muted-foreground)); margin-bottom: 1rem; line-height: 1.5;">
+                                    {{ product.description[:60] + '...' if product.description|length > 60 else product.description }}
+                                </p>
+                                {% endif %}
+                                <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 1rem; border-top: 1px solid hsl(var(--border));">
+                                    <div>
+                                        <div style="font-size: 0.75rem; color: hsl(var(--muted-foreground)); margin-bottom: 0.25rem;">Price</div>
+                                        <strong style="font-size: 1.25rem; color: hsl(var(--success)); font-family: 'JetBrains Mono', monospace;">${{ "%.2f"|format(product.price) }}</strong>
+                                    </div>
+                                    <div style="text-align: right;">
+                                        <div style="font-size: 0.75rem; color: hsl(var(--muted-foreground)); margin-bottom: 0.25rem;">Stock</div>
+                                        {% if product.quantity <= 10 %}
+                                            <span class="badge badge-danger">{{ product.quantity }}</span>
+                                        {% elif product.quantity <= 50 %}
+                                            <span class="badge badge-warning">{{ product.quantity }}</span>
+                                        {% else %}
+                                            <span class="badge badge-success">{{ product.quantity }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div style="padding: 4rem 2rem; text-align: center;">
+                            <div style="font-size: 4rem; color: hsl(var(--muted-foreground) / 0.3); margin-bottom: 1.5rem;">
+                                <i class="fas fa-box-open"></i>
+                            </div>
+                            <h3 style="font-size: 1.5rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 0.75rem;">
+                                No Products Available
+                            </h3>
+                            <p style="color: hsl(var(--muted-foreground)); margin-bottom: 2rem;">
+                                Add products to your inventory first.
+                            </p>
+                            <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                                <i class="fas fa-plus"></i>
+                                Add Products
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function selectProduct(productId) {
+            // Remove selected class from all cards
+            document.querySelectorAll('.product-card').forEach(card => {
+                card.style.borderColor = 'hsl(var(--border))';
+                card.style.boxShadow = 'none';
+                card.style.background = 'hsl(var(--card))';
+            });
+            
+            // Add selected style to clicked card
+            const selectedCard = event.currentTarget;
+            selectedCard.style.borderColor = 'hsl(var(--primary))';
+            selectedCard.style.boxShadow = '0 0 0 3px hsl(var(--primary) / 0.1)';
+            selectedCard.style.background = 'hsl(var(--primary) / 0.05)';
+            
+            // Update select dropdown
+            document.getElementById('product_id').value = productId;
+            updateProductInfo();
+        }
+
+        function updateProductInfo() {
+            const select = document.getElementById('product_id');
+            const selectedOption = select.options[select.selectedIndex];
+            
+            if (selectedOption.value) {
+                const stock = selectedOption.dataset.stock;
+                const price = selectedOption.dataset.price;
+                
+                document.getElementById('availableStock').textContent = stock;
+                document.getElementById('quantity').max = stock;
+                document.getElementById('quantity').value = '';
+                document.getElementById('unitPrice').textContent = parseFloat(price).toFixed(2);
+                
+                // Reset summary
+                document.getElementById('saleSummary').style.display = 'none';
+            } else {
+                document.getElementById('availableStock').textContent = '0';
+                document.getElementById('quantity').max = '0';
+                document.getElementById('saleSummary').style.display = 'none';
+            }
+        }
+
+        function calculateTotal() {
+            const select = document.getElementById('product_id');
+            const quantity = parseInt(document.getElementById('quantity').value) || 0;
+            
+            if (select.value && quantity > 0) {
+                const selectedOption = select.options[select.selectedIndex];
+                const price = parseFloat(selectedOption.dataset.price);
+                const total = price * quantity;
+                
+                document.getElementById('saleQuantity').textContent = quantity;
+                document.getElementById('totalPrice').textContent = total.toFixed(2);
+                document.getElementById('saleSummary').style.display = 'block';
+            } else {
+                document.getElementById('saleSummary').style.display = 'none';
+            }
+        }
+
+        // Form validation
+        document.getElementById('saleForm').addEventListener('submit', function(e) {
+            const productId = document.getElementById('product_id').value;
+            const quantity = parseInt(document.getElementById('quantity').value) || 0;
+            
+            if (!productId) {
+                e.preventDefault();
+                alert('Please select a product');
+                return;
+            }
+            
+            const select = document.getElementById('product_id');
+            const selectedOption = select.options[select.selectedIndex];
+            const stock = parseInt(selectedOption.dataset.stock);
+            
+            if (quantity > stock) {
+                e.preventDefault();
+                alert(`Insufficient stock! Available: ${stock}, Requested: ${quantity}`);
+                return;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Product - PMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</head>
+<body>
+    <!-- Mobile Menu Toggle -->
+    <div class="mobile-menu-toggle" onclick="pmsToggleMobileSidebar()">
+        <i class="fas fa-bars"></i>
+    </div>
+
+    <!-- Theme Toggle -->
+    <div class="theme-toggle" onclick="pmsToggleTheme()" title="Toggle theme">
+        <i class="fas fa-sun sun-icon"></i>
+        <i class="fas fa-moon moon-icon"></i>
+    </div>
+
+    <!-- Premium Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <div class="sidebar-logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <span>Admin Panel</span>
+            </div>
+            <button class="sidebar-toggle" onclick="pmsToggleSidebar()" title="Toggle Sidebar">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+        </div>
+        
+        <div class="sidebar-nav">
+            <a href="{{ url_for('admin_dashboard') }}" class="sidebar-link">
+                <i class="fas fa-chart-line"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('admin_products') }}" class="sidebar-link active">
+                <i class="fas fa-boxes"></i>
+                <span>Products</span>
+            </a>
+            <a href="{{ url_for('admin_sales') }}" class="sidebar-link">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Sales</span>
+            </a>
+            <a href="{{ url_for('add_product') }}" class="sidebar-link">
+                <i class="fas fa-plus-circle"></i>
+                <span>Add Product</span>
+            </a>
+            <a href="{{ url_for('index') }}" class="sidebar-link">
+                <i class="fas fa-home"></i>
+                <span>Customer View</span>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div style="max-width: 900px; margin: 0 auto;">
+            <!-- Page Header -->
+            <div class="fade-in" style="margin-bottom: 2rem;">
+                <a href="{{ url_for('admin_products') }}" class="btn btn-ghost" style="margin-bottom: 1rem;">
+                    <i class="fas fa-arrow-left"></i>
+                    Back to Products
+                </a>
+                <h1 style="font-size: 2rem; font-weight: 800; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                    <i class="fas fa-edit" style="color: hsl(var(--primary));"></i>
+                    Edit Product
+                </h1>
+                <p style="color: hsl(var(--muted-foreground)); font-size: 1rem;">
+                    Update product information and inventory details
+                </p>
+            </div>
+
+            <!-- Edit Form -->
+            <div class="glass-card fade-in" style="animation-delay: 0.1s;">
+                <form method="POST">
+                    <div style="padding: 2rem;">
+                        <div style="display: grid; gap: 1.5rem;">
+                            <!-- Product Name -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-box"></i> Product Name
+                                </label>
+                                <input type="text" name="name" value="{{ product.name }}" required
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                            </div>
+
+                            <!-- Category -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-tag"></i> Category
+                                </label>
+                                <input type="text" name="category" value="{{ product.category }}" required
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                            </div>
+
+                            <!-- Price and Quantity -->
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                <div>
+                                    <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                        <i class="fas fa-dollar-sign"></i> Price
+                                    </label>
+                                    <input type="number" name="price" value="{{ product.price }}" step="0.01" min="0" required
+                                        style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                        onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                        onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                        <i class="fas fa-warehouse"></i> Quantity
+                                    </label>
+                                    <input type="number" name="quantity" value="{{ product.quantity }}" min="0" required
+                                        style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; transition: all 0.3s;"
+                                        onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                        onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                                </div>
+                            </div>
+
+                            <!-- Description -->
+                            <div>
+                                <label style="display: block; font-weight: 600; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                                    <i class="fas fa-align-left"></i> Description
+                                </label>
+                                <textarea name="description" rows="4"
+                                    style="width: 100%; padding: 0.875rem 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: hsl(var(--foreground)); font-size: 1rem; resize: vertical; transition: all 0.3s; font-family: inherit;"
+                                    onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'"
+                                    onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">{{ product.description }}</textarea>
+                            </div>
+
+                            <!-- Product Info -->
+                            <div style="background: hsl(var(--muted) / 0.3); padding: 1rem; border-radius: 12px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
+                                <div>
+                                    <div style="font-size: 0.8125rem; color: hsl(var(--muted-foreground)); margin-bottom: 0.25rem;">Product ID</div>
+                                    <div style="font-weight: 600; font-family: 'JetBrains Mono', monospace;">#{{ "%04d"|format(product.id) }}</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.8125rem; color: hsl(var(--muted-foreground)); margin-bottom: 0.25rem;">Last Updated</div>
+                                    <div style="font-weight: 600;">{{ product.last_updated.strftime('%b %d, %Y %H:%M') if product.last_updated else 'N/A' }}</div>
+                                </div>
+                            </div>
+
+                            <!-- Actions -->
+                            <div style="display: flex; gap: 1rem; padding-top: 1rem; border-top: 1px solid hsl(var(--border));">
+                                <button type="submit" class="btn btn-primary" style="flex: 1;">
+                                    <i class="fas fa-save"></i>
+                                    Save Changes
+                                </button>
+                                <a href="{{ url_for('admin_products') }}" class="btn btn-outline" style="flex: 1; text-align: center;">
+                                    <i class="fas fa-times"></i>
+                                    Cancel
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

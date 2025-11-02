@@ -1,0 +1,15 @@
+# Product Management System Requirements
+# Python 3.6+ required
+
+# Flask Web Framework
+Flask==2.3.3
+
+# MySQL Database Connector (for production/school version)
+mysql-connector-python==8.1.0
+
+# For school project - professional dependencies:
+# - datetime (built-in)
+# - os (built-in)
+
+# Note: Use app_simple.py for SQLite version (no MySQL setup required)
+# Use app.py for MySQL version (requires MySQL server)

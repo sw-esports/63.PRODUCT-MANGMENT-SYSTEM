@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products Management - PMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/premium.css') }}">
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</head>
+<body>
+    <!-- Mobile Menu Toggle -->
+    <div class="mobile-menu-toggle" onclick="pmsToggleMobileSidebar()">
+        <i class="fas fa-bars"></i>
+    </div>
+
+    <!-- Theme Toggle -->
+    <div class="theme-toggle" onclick="pmsToggleTheme()" title="Toggle theme">
+        <i class="fas fa-sun sun-icon"></i>
+        <i class="fas fa-moon moon-icon"></i>
+    </div>
+
+    <!-- Premium Sidebar -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <div class="sidebar-logo-icon">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <span>Admin Panel</span>
+            </div>
+            <button class="sidebar-toggle" onclick="pmsToggleSidebar()" title="Toggle Sidebar">
+                <i class="fas fa-chevron-left"></i>
+            </button>
+        </div>
+        
+        <div class="sidebar-nav">
+            <a href="{{ url_for('admin_dashboard') }}" class="sidebar-link">
+                <i class="fas fa-chart-line"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="{{ url_for('admin_products') }}" class="sidebar-link active">
+                <i class="fas fa-boxes"></i>
+                <span>Products</span>
+            </a>
+            <a href="{{ url_for('admin_sales') }}" class="sidebar-link">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Sales</span>
+            </a>
+            <a href="{{ url_for('add_product') }}" class="sidebar-link">
+                <i class="fas fa-plus-circle"></i>
+                <span>Add Product</span>
+            </a>
+            <a href="{{ url_for('index') }}" class="sidebar-link">
+                <i class="fas fa-home"></i>
+                <span>Customer View</span>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div style="max-width: 1600px; margin: 0 auto;">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="fade-in" style="margin-bottom: 1.5rem;">
+                        {% for category, message in messages %}
+                            <div class="glass-card" style="padding: 1rem 1.5rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.75rem; {% if category == 'success' %}border-left: 3px solid hsl(var(--success));{% else %}border-left: 3px solid hsl(var(--destructive));{% endif %}">
+                                <i class="fas {% if category == 'success' %}fa-check-circle{% else %}fa-exclamation-circle{% endif %}" style="color: {% if category == 'success' %}hsl(var(--success)){% else %}hsl(var(--destructive)){% endif %}; font-size: 1.25rem;"></i>
+                                <span style="font-weight: 500;">{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <!-- Page Header -->
+            <div class="fade-in" style="margin-bottom: 2rem;">
+                <h1 style="font-size: 2rem; font-weight: 800; color: hsl(var(--foreground)); margin-bottom: 0.5rem;">
+                    Product Management
+                </h1>
+                <p style="color: hsl(var(--muted-foreground)); font-size: 1rem;">
+                    Manage your inventory with detailed analytics and insights
+                </p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="stat-grid fade-in" style="animation-delay: 0.1s; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <i class="fas fa-boxes"></i>
+                    </div>
+                    <div class="stat-value">{{ products|length }}</div>
+                    <div class="stat-label">Total Products</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    {% set in_stock = products|selectattr('quantity', 'gt', 10)|list|length %}
+                    <div class="stat-value">{{ in_stock }}</div>
+                    <div class="stat-label">In Stock</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    {% set low_stock = products|selectattr('quantity', 'le', 10)|list|length %}
+                    <div class="stat-value">{{ low_stock }}</div>
+                    <div class="stat-label">Low Stock</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
+                        <i class="fas fa-dollar-sign"></i>
+                    </div>
+                    {% set total_value = 0 %}
+                    {% for product in products %}
+                        {% set total_value = total_value + (product.price * product.quantity) %}
+                    {% endfor %}
+                    <div class="stat-value">${{ "{:,.0f}".format(total_value) }}</div>
+                    <div class="stat-label">Total Value</div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;" class="fade-in">
+                <!-- Category Distribution -->
+                <div class="glass-card">
+                    <div style="padding: 1.5rem; border-bottom: 1px solid var(--glass-border);">
+                        <h3 style="font-size: 1.25rem; font-weight: 700; color: hsl(var(--foreground)); display: flex; align-items: center; gap: 0.75rem;">
+                            <i class="fas fa-chart-pie" style="color: hsl(var(--primary));"></i>
+                            Category Distribution
+                        </h3>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <canvas id="categoryChart" style="max-height: 300px;"></canvas>
+                    </div>
+                </div>
+
+                <!-- Stock Levels -->
+                <div class="glass-card">
+                    <div style="padding: 1.5rem; border-bottom: 1px solid var(--glass-border);">
+                        <h3 style="font-size: 1.25rem; font-weight: 700; color: hsl(var(--foreground)); display: flex; align-items: center; gap: 0.75rem;">
+                            <i class="fas fa-chart-bar" style="color: hsl(var(--primary));"></i>
+                            Stock Levels by Category
+                        </h3>
+                    </div>
+                    <div style="padding: 1.5rem;">
+                        <canvas id="stockChart" style="max-height: 300px;"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Table -->
+            <div class="modern-table-wrapper fade-in">
+                <div class="table-header">
+                    <div class="table-title">
+                        <i class="fas fa-database"></i>
+                        <span>All Products</span>
+                    </div>
+                    <div style="display: flex; gap: 0.75rem; align-items: center;">
+                        <div style="position: relative;">
+                            <input type="text" id="searchInput" placeholder="Search products..." style="
+                                padding: 0.625rem 1rem 0.625rem 2.75rem;
+                                border: 1px solid hsl(var(--border));
+                                border-radius: 12px;
+                                background: hsl(var(--background));
+                                color: hsl(var(--foreground));
+                                font-size: 0.9375rem;
+                                width: 260px;
+                                transition: all 0.3s;
+                            " onfocus="this.style.borderColor='hsl(var(--primary))'; this.style.boxShadow='0 0 0 3px hsl(var(--primary) / 0.1)'" onblur="this.style.borderColor='hsl(var(--border))'; this.style.boxShadow='none'">
+                            <i class="fas fa-search" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: hsl(var(--muted-foreground));"></i>
+                        </div>
+                        <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i>
+                            Add Product
+                        </a>
+                    </div>
+                </div>
+                
+                {% if products %}
+                    <div style="overflow-x: auto;">
+                        <table class="modern-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Product</th>
+                                    <th>Category</th>
+                                    <th>Price</th>
+                                    <th>Stock</th>
+                                    <th>Value</th>
+                                    <th>Last Updated</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productsTableBody">
+                                {% for product in products %}
+                                <tr>
+                                    <td>#{{ "%04d"|format(product.id) }}</td>
+                                    <td style="font-weight: 600;">
+                                        <div>{{ product.name }}</div>
+                                        <div style="font-size: 0.8125rem; color: hsl(var(--muted-foreground)); font-weight: 400;">
+                                            {{ product.description[:50] }}{% if product.description|length > 50 %}...{% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-primary">
+                                            <i class="fas fa-tag"></i>
+                                            {{ product.category }}
+                                        </span>
+                                    </td>
+                                    <td style="font-family: 'JetBrains Mono', monospace; font-weight: 600; color: hsl(var(--success));">
+                                        ${{ "%.2f"|format(product.price) }}
+                                    </td>
+                                    <td>
+                                        {% if product.quantity <= 10 %}
+                                            <span class="badge badge-danger">
+                                                <i class="fas fa-exclamation-triangle"></i>
+                                                {{ product.quantity }}
+                                            </span>
+                                        {% elif product.quantity <= 50 %}
+                                            <span class="badge badge-warning">
+                                                <i class="fas fa-exclamation-circle"></i>
+                                                {{ product.quantity }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge badge-success">
+                                                <i class="fas fa-check-circle"></i>
+                                                {{ product.quantity }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td style="font-family: 'JetBrains Mono', monospace; font-weight: 600;">
+                                        ${{ "{:,.2f}".format(product.price * product.quantity) }}
+                                    </td>
+                                    <td style="color: hsl(var(--muted-foreground)); font-size: 0.875rem;">
+                                        {{ product.last_updated.strftime('%b %d, %Y') if product.last_updated else 'N/A' }}
+                                    </td>
+                                    <td>
+                                        <div style="display: flex; gap: 0.5rem;">
+                                            <a href="{{ url_for('admin_edit_product', product_id=product.id) }}" class="btn btn-ghost" style="padding: 0.5rem 0.75rem; font-size: 0.875rem;" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <form method="POST" action="{{ url_for('admin_delete_product', product_id=product.id) }}" style="display: inline;" onsubmit="return confirm('Delete this product?');">
+                                                <button type="submit" class="btn btn-ghost" style="padding: 0.5rem 0.75rem; font-size: 0.875rem; color: hsl(var(--destructive));" title="Delete">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div style="text-align: center; padding: 5rem 2rem;">
+                        <div style="
+                            width: 120px;
+                            height: 120px;
+                            margin: 0 auto 2rem;
+                            background: hsl(var(--muted) / 0.3);
+                            border-radius: 50%;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                        ">
+                            <i class="fas fa-box-open" style="font-size: 3rem; color: hsl(var(--muted-foreground));"></i>
+                        </div>
+                        <h3 style="font-size: 1.5rem; font-weight: 700; color: hsl(var(--foreground)); margin-bottom: 0.75rem;">
+                            No Products Yet
+                        </h3>
+                        <p style="color: hsl(var(--muted-foreground)); margin-bottom: 2rem;">
+                            Add your first product to get started
+                        </p>
+                        <a href="{{ url_for('add_product') }}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i>
+                            Add Product
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Search functionality
+        document.getElementById('searchInput')?.addEventListener('input', function(e) {
+            const searchTerm = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll('#productsTableBody tr');
+            
+            rows.forEach(row => {
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(searchTerm) ? '' : 'none';
+            });
+        });
+
+        // Charts
+        document.addEventListener('DOMContentLoaded', function() {
+            const products = {{ products|tojson }};
+            
+            // Category Distribution Chart
+            const categoryData = {};
+            products.forEach(p => {
+                categoryData[p.category] = (categoryData[p.category] || 0) + 1;
+            });
+            
+            const categoryCtx = document.getElementById('categoryChart');
+            if (categoryCtx) {
+                pmsCreateChart(categoryCtx, 'doughnut', {
+                    labels: Object.keys(categoryData),
+                    datasets: [{
+                        data: Object.values(categoryData),
+                        borderWidth: 0,
+                        hoverOffset: 8
+                    }]
+                }, {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 15,
+                                font: { size: 12, weight: '600' },
+                                usePointStyle: true,
+                                pointStyle: 'circle'
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                });
+            }
+            
+            // Stock Levels Chart
+            const stockData = {};
+            products.forEach(p => {
+                stockData[p.category] = (stockData[p.category] || 0) + p.quantity;
+            });
+            
+            const stockCtx = document.getElementById('stockChart');
+            if (stockCtx) {
+                pmsCreateChart(stockCtx, 'bar', {
+                    labels: Object.keys(stockData),
+                    datasets: [{
+                        label: 'Stock Quantity',
+                        data: Object.values(stockData),
+                        borderWidth: 0,
+                        borderRadius: 8
+                    }]
+                }, {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0, 0, 0, 0.05)' }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
